@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# video outputs (large)
+video-maemee/**/*.mp4
+video-maemee/parts*/
