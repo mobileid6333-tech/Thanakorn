@@ -19,7 +19,8 @@ YELLOW, WHITE, GREEN = '#fcd543', '#ffffff', '#5fb36a'
 BROWN = (74, 46, 28)          # สีกรอบข้อความ
 BOX_ALPHA = 200               # ความทึบของกรอบ (0–255)
 
-XF = 0.08                     # ภาพจางระหว่างช็อต (วินาที)
+XF = 0                        # 0 = ตัดชนตรง ๆ ไม่มีภาพจาง ให้ดูเร็ว กระชับ (ใส่ 0.08 ถ้าอยากให้จาง)
+GRADE = False                 # ผู้ใช้ขอไม่ปรับสี → ใช้สีจากกล้องตามจริง (เปลี่ยนเป็น True ถ้าอยากให้ปรับ)
 LABEL_Y = 0.17                # ข้อความกลางคลิป: ตำแหน่งจากด้านบน (สัดส่วนของจอ)
 PANEL_Y = 1080                # ข้อความปิดท้าย: ตำแหน่งขอบบนของกรอบ (พิกเซล)
 
@@ -131,7 +132,7 @@ def build(shots, final, sections, tmp_name):
         frames = round(length * 25)
         src_len = length * speed + 0.1
         inp = ['-ss', f'{ss}', '-t', f'{src_len}', '-i', src(name)]
-        g, y = grade(name, ss, src_len)
+        g, y = grade(name, ss, src_len) if GRADE else ('format=yuv420p', 0.0)
         slow = f'setpts=(PTS-STARTPTS)/{speed},framerate=fps=25,' if speed != 1 else 'setpts=PTS-STARTPTS,fps=25,'
         vf = (f'{BASE},setsar=1,{slow}tpad=stop_mode=clone:stop_duration=1,{g},scale=2160:3840:flags=lanczos,'
               f"zoompan=z='1+{zoom}*on/{frames}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=25")
@@ -160,11 +161,14 @@ def build(shots, final, sections, tmp_name):
         parts.append(p); cuts.append(t); t += dur
         print(f'{i + 1:2d}/{len(shots)} {name:9} {cuts[-1]:5.1f}s  ช้า x{1 / speed:.2f}  แสงเดิม {y:.2f}', flush=True)
 
-    total = t - 0.04
+    total = t - (0.04 if XF else 0)
     inputs, chain, prev = [], '', '[0:v]'
     for p in parts:
         inputs += ['-i', p]
-    for k in range(1, len(parts)):
+    if XF == 0:                      # ตัดชน: ต่อช็อตเรียงกันเฉย ๆ
+        chain = ''.join(f'[{k}:v]' for k in range(len(parts))) + f'concat=n={len(parts)}:v=1:a=0[vc]'
+        prev = '[vc]'
+    for k in range(1, len(parts) if XF else 1):
         chain += f'{prev}[{k}:v]xfade=transition=fade:duration={XF}:offset={cuts[k]}[v{k}];'
         prev = f'[v{k}]'
     chain = chain.rstrip(';') or '[0:v]null'
