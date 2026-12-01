@@ -1,7 +1,7 @@
 # คลิปหลัก 4 ธ.ค. "วันพ่อนี้ พ่อชอบกินอะไร?" ยาว 20 วินาที ไม่มีเสียง
 # วิธีใช้: python3 clip4dec.py   (ส่วนปรับภาพ/ข้อความอยู่ใน engine.py)
 import os
-from engine import build, tag, Item, HERE, BROWN, CREAM, GREEN, YELLOW, WHITE
+from engine import build, tag, Item, FX, HERE, BROWN, CREAM, GREEN, YELLOW, WHITE
 
 # (รหัสไฟล์, เริ่มที่วิ, ยาวกี่วิในคลิป, ซูมช้า, ซูมกระแทก, กลับภาพซ้ายขวา?)
 SHOTS = [
@@ -49,6 +49,17 @@ ITEMS = [
     Item(tag('ชาบูแม่หมี x ปิ้งย่างพ่อหมี  อุบลราชธานี', 40, WHITE, BROWN, bold=False, pad=(26, 14)),
          17.5, 20.0, CX, 475, 'slide'),
 ]
-FLASHES = [11.6]
+# เอฟเฟกต์ตามจังหวะข้อความขึ้น
+FX_LIST = [
+    FX(3.0, 'bump', 0.05), FX(3.0, 'flash', 0.35),                         # กุ้งตัวโต ๆ
+    FX(5.1, 'bump', 0.05), FX(5.1, 'shake', 8),                            # เนื้อนุ่ม ๆ
+    FX(7.1, 'bump', 0.05), FX(7.1, 'flash', 0.3),                          # ให้พ่อเลือกเลย
+    FX(11.0, 'bump', 0.04),                                                # ลูกพาพ่อมาทาน
+    FX(11.6, 'bump', 0.08), FX(11.6, 'shake', 18), FX(11.6, 'flash', 0.7),
+    FX(11.6, 'burst', 1.0, CX, 680),                                       # คุณพ่อทานฟรี!
+    FX(12.3, 'bump', 0.03), FX(12.3, 'shake', 6),                          # 5–7 ธันวาคมนี้
+    FX(17.0, 'bump', 0.05), FX(17.0, 'flash', 0.4),                        # ที่แม่หมีอุบล
+    FX(17.25, 'bump', 0.02), FX(17.5, 'bump', 0.02),
+]
 
-build(SHOTS, ITEMS, FLASHES, os.path.join(HERE, 'clip4dec', 'MaeMee_FathersDay_4Dec_20s.mp4'), 'parts4dec')
+build(SHOTS, ITEMS, FX_LIST, os.path.join(HERE, 'clip4dec', 'MaeMee_FathersDay_4Dec_20s.mp4'), 'parts4dec')

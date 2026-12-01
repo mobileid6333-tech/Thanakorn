@@ -151,7 +151,7 @@ class Item:
             s, a = 0.55 + 0.45 * ease_back(k), min(u / 0.12, 1)
         elif self.anim == 'stamp':                 # ประทับลงมาจากใหญ่ไปพอดี
             k = min(u / 0.22, 1)
-            s, a = 1 + 0.9 * (1 - k) ** 3, min(u / 0.08, 1)
+            s, a = 1 + 0.5 * (1 - k) ** 3, min(u / 0.08, 1)
         elif self.anim == 'slide':                 # เลื่อนขึ้นจากด้านล่างเล็กน้อย
             k = min(u / 0.3, 1)
             s, a = 1.0, k
@@ -161,8 +161,37 @@ class Item:
         return self.img, self.cx, self.cy, s, a
 
 
-def overlay_frame(items, flashes, t):
+class FX:
+    """เอฟเฟกต์ตามจังหวะข้อความ  kind: 'bump' ภาพกระแทกซูม | 'shake' ภาพสั่น | 'flash' แสงวาบ | 'burst' เส้นแสงพุ่ง"""
+
+    def __init__(self, t, kind, power, cx=W // 2, cy=H // 2):
+        self.t, self.kind, self.power, self.cx, self.cy = t, kind, power, cx, cy
+
+
+def draw_burst(canvas, fx, u):
+    """เส้นแสงสีเหลืองพุ่งออกจากกลางข้อความ แล้วจางหาย (0.45 วิ)"""
+    if not (0 <= u < 0.45):
+        return
+    k = u / 0.45
+    ease = 1 - (1 - k) ** 3
+    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    alpha = int(255 * (1 - k) ** 1.5)
+    for j in range(16):
+        ang = j * math.pi * 2 / 16 + 0.1
+        r0 = 230 + 200 * ease
+        r1 = r0 + 70 + 260 * (1 - k) * (1.0 if j % 2 else 0.6)
+        x0, y0 = fx.cx + r0 * math.cos(ang), fx.cy + r0 * math.sin(ang) * 0.75
+        x1, y1 = fx.cx + r1 * math.cos(ang), fx.cy + r1 * math.sin(ang) * 0.75
+        d.line([(x0, y0), (x1, y1)], fill=YELLOW + (alpha,), width=int(16 * fx.power * (1 - 0.6 * k)) + 2)
+    canvas.alpha_composite(layer)
+
+
+def overlay_frame(items, fxs, t):
     canvas = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    for fx in fxs:                                  # เส้นแสงอยู่หลังตัวหนังสือ
+        if fx.kind == 'burst':
+            draw_burst(canvas, fx, t - fx.t)
     for it in items:
         r = it.frame(t)
         if not r:
@@ -174,30 +203,62 @@ def overlay_frame(items, flashes, t):
             img = img.copy()
             img.putalpha(img.getchannel('A').point(lambda v: int(v * a)))
         canvas.alpha_composite(img, (round(cx - img.width / 2), round(cy - img.height / 2)))
-    for ft in flashes:                              # แฟลชขาวสั้น ๆ ตอนข้อความสำคัญขึ้น
-        if ft <= t < ft + 0.2:
-            al = int(170 * (1 - (t - ft) / 0.2))
-            canvas = Image.alpha_composite(Image.new('RGBA', (W, H), (255, 255, 255, al)), canvas)
     return canvas
 
 
-def build(shots, items, flashes, final, tmp_name):
+def camera(fxs, t):
+    """รวมเอฟเฟกต์ทั้งภาพ ณ เวลา t -> (ขยาย, เลื่อน x, เลื่อน y, ความสว่างแสงวาบ 0–1)"""
+    zoom, dx, dy, flash = 1.0, 0.0, 0.0, 0.0
+    for fx in fxs:
+        u = t - fx.t
+        if fx.kind == 'bump' and 0 <= u < 0.3:      # ขยายทันทีแล้วผ่อนกลับ
+            zoom += fx.power * (1 - u / 0.3) ** 2
+        elif fx.kind == 'shake' and 0 <= u < 0.35:  # สั่นแล้วค่อย ๆ หยุด
+            a = fx.power * (1 - u / 0.35) ** 2
+            dx += a * math.sin(u * 95)
+            dy += a * math.cos(u * 70)
+        elif fx.kind == 'flash' and 0 <= u < 0.22:
+            flash = max(flash, fx.power * (1 - u / 0.22) ** 2)
+    return zoom, dx, dy, flash
+
+
+def build(shots, items, fxs, final, tmp_name):
     tmp = os.path.join(HERE, tmp_name)
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
     base, total = render_base(shots, tmp)
     n = round(total * FPS)
     os.makedirs(os.path.dirname(final), exist_ok=True)
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', base,
-           '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
-           '-filter_complex', '[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]', '-map', '[v]',
-           '-an', '-frames:v', str(n), '-c:v', 'libx264', '-preset', 'slow', '-crf', '18',
-           '-r', str(FPS), '-movflags', '+faststart', final]
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    dec = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-i', base, '-f', 'rawvideo',
+                            '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    enc = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
+                            '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-an', '-c:v', 'libx264',
+                            '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+                            final], stdin=subprocess.PIPE)
+    size = W * H * 3
+    last = None
     for k in range(n):
-        p.stdin.write(overlay_frame(items, flashes, k / FPS).tobytes())
-    p.stdin.close()
-    if p.wait():
+        t = k / FPS
+        raw = dec.stdout.read(size)
+        if len(raw) == size:
+            last = raw
+        frame = Image.frombytes('RGB', (W, H), last).convert('RGBA')
+        frame.alpha_composite(overlay_frame(items, fxs, t))
+        zoom, dx, dy, flash = camera(fxs, t)
+        if zoom > 1.0005 or abs(dx) > 0.5 or abs(dy) > 0.5:
+            # ขยายภาพ+ตัวหนังสือพร้อมกัน แล้วตัดกลับเป็นขนาดจอ (เลื่อนตามภาพสั่น)
+            z = zoom + (abs(dx) + abs(dy)) * 2 / W
+            bw, bh = W / z, H / z
+            x0 = (W - bw) / 2 - dx / z
+            y0 = (H - bh) / 2 - dy / z
+            frame = frame.resize((W, H), Image.BICUBIC, box=(x0, y0, x0 + bw, y0 + bh))
+        if flash > 0.01:
+            frame = Image.blend(frame, Image.new('RGBA', (W, H), (255, 250, 235, 255)), min(flash, 1) * 0.75)
+        enc.stdin.write(frame.convert('RGB').tobytes())
+    enc.stdin.close()
+    dec.stdout.close()
+    dec.wait()
+    if enc.wait():
         raise SystemExit('ffmpeg ผิดพลาด')
     shutil.rmtree(tmp)
     print('เสร็จ', final, f'{total:.1f} วินาที')
