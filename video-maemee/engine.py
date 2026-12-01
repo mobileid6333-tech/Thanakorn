@@ -21,7 +21,8 @@ BOX_ALPHA = 200               # ความทึบของกรอบ (0–
 
 XF = 0                        # 0 = ตัดชนตรง ๆ ไม่มีภาพจาง ให้ดูเร็ว กระชับ (ใส่ 0.08 ถ้าอยากให้จาง)
 PUNCH, PUNCH_BIG = 0.05, 0.12  # ภาพกระแทกซูมตอนตัด (ช็อตทั่วไป / ตอนเปลี่ยนช่วงข้อความ)
-SIMMER = {'145bac5d', '994da8fb', '8e6f2268'}   # ช็อตที่มีหม้อซุป → ใส่เสียงซุปเดือด
+SIMMER = set()               # ช็อตที่จะใส่เสียงซุปเดือด (ผู้ใช้ไม่เอา → ว่าง)
+SFX_KINDS = {'pop', 'ding'}  # เสียงที่ใช้: เฉพาะเสียงของข้อความ (ป๊อปตอนข้อความเด้ง กริ๊งตอนกรอบท้าย)
 GRADE = False                 # ผู้ใช้ขอไม่ปรับสี → ใช้สีจากกล้องตามจริง (เปลี่ยนเป็น True ถ้าอยากให้ปรับ)
 LABEL_Y = 0.17                # ข้อความกลางคลิป: ตำแหน่งจากด้านบน (สัดส่วนของจอ)
 PANEL_Y = 1080                # ข้อความปิดท้าย: ตำแหน่งขอบบนของกรอบ (พิกเซล)
@@ -218,6 +219,7 @@ def build(shots, final, sections, tmp_name):
         chain += '[v0]'; prev = '[v0]'
     os.makedirs(os.path.dirname(final), exist_ok=True)
     # ไม่มีเพลง (ผู้ใช้ขอ) มีแต่เสียงเอฟเฟค — ใส่เพลงเพิ่มเองในแอป TikTok ได้
+    sfx = [e for e in sfx if e[0] in SFX_KINDS]
     wav = os.path.join(tmp, 'sfx.wav')
     subprocess.run(['python3', os.path.join(HERE, 'sfx.py'), wav, f'{total}', json.dumps(sfx)], check=True)
     inputs += ['-i', wav]
