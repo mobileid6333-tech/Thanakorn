@@ -36,8 +36,10 @@ END_Y = 190                   # ขอบบนของกลุ่มป้า
 STAGGER = 0.3                 # ป้ายถัดไปเด้งตามหลังกี่วินาที
 
 XF = 0                        # ตัดชนตรง ๆ
-PUNCH = 0.03                  # ภาพกระแทกซูมเบา ๆ ตอนตัด
-SFX_KINDS = {'pop', 'whoosh'}  # เสียงที่ใช้: ป๊อปตอนป้ายเด้ง วูบตอนตัดภาพ
+PUNCH, PUNCH_BIG = 0.06, 0.16  # ภาพกระแทกซูมตอนตัด (ทุกช็อต / ตอนข้อความใหม่)
+SHAKE = 30                    # ภาพสั่นตอนข้อความใหม่ (พิกเซล) 0 = ไม่สั่น
+FLASH = 0.1                   # จอแวบขาวตอนข้อความใหม่ (วินาที) 0 = ไม่แวบ
+SFX_KINDS = {'pop', 'whoosh', 'boom'}  # เสียงที่ใช้: ป๊อปตอนป้ายเด้ง วูบตอนตัดภาพ ตึ้มตอนข้อความใหม่
 GRADE = False                 # ไม่ปรับสี
 
 TARGET_LUMA = 0.33
@@ -110,20 +112,33 @@ def pill(text, style):
     return im
 
 
-POP = [(0.4, 0.3), (0.75, 0.8), (1.12, 1), (1.16, 1), (1.05, 1), (0.98, 1), (1.0, 1)]   # (ขนาด, ความชัด) ทีละเฟรม
+POP = [(0.3, 0.3, -10), (0.7, 0.8, 7), (1.15, 1, -5), (1.2, 1, 4), (1.06, 1, -2), (0.97, 1, 1), (1.0, 1, 0)]   # (ขนาด, ความชัด, ส่ายกี่องศา) ทีละเฟรม
 
 
 def pop_frames(im, stem):
     """เอฟเฟคป้ายเด้งขึ้น: เล็ก → ใหญ่เกิน → เข้าที่ ภายใน 7 เฟรม (0.28 วิ)"""
-    cw, ch = int(im.width * 1.2) // 2 * 2, int(im.height * 1.2) // 2 * 2
-    for k, (sc, al) in enumerate(POP):
+    cw, ch = int(im.width * 1.3) // 2 * 2, int(im.height * 1.6) // 2 * 2
+    for k, (sc, al, rot) in enumerate(POP):
         c = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
         f = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.LANCZOS)
+        if rot:
+            f = f.rotate(rot, resample=Image.BICUBIC, expand=True)
         if al < 1:
             f.putalpha(f.getchannel('A').point(lambda v: int(v * al)))
         c.alpha_composite(f, ((cw - f.width) // 2, (ch - f.height) // 2))
         c.save(f'{stem}_{k:02d}.png')
     return cw, ch
+
+
+def pulse_frames(im, stem, cw, ch, seconds):
+    """ป้ายเต้นตุบ ๆ (ขยาย-หด) ต่อจากเด้งขึ้น ใช้กับป้ายวันที่ตอนจบ"""
+    n = int(seconds * 25)
+    for k in range(n):
+        sc = 1 + 0.06 * abs(math.sin(math.pi * k / 15))
+        c = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
+        f = im.resize((int(im.width * sc), int(im.height * sc)), Image.LANCZOS)
+        c.alpha_composite(f, ((cw - f.width) // 2, (ch - f.height) // 2))
+        c.save(f'{stem}_{len(POP) + k:02d}.png')
 
 
 def ray_frames(cx, cy, stem, n=14):
@@ -165,7 +180,7 @@ def build(shots, final, tmp_name, rays_y=None):
     tmp = os.path.join(HERE, tmp_name)
     shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
     parts, cuts, t, seen = [], [], 0.0, None
-    sfx = []
+    sfx, last_whoosh = [], -9.0
     for i, shot in enumerate(shots):
         name, ss, dur, zoom, text = shot[:5]
         speed = shot[5] if len(shot) > 5 else 1.0
@@ -175,17 +190,25 @@ def build(shots, final, tmp_name, rays_y=None):
         inp = ['-ss', f'{ss}', '-t', f'{src_len}', '-i', src(name)]
         g = grade(name, ss, src_len)[0] if GRADE else 'format=yuv420p'
         slow = f'setpts=(PTS-STARTPTS)/{speed},framerate=fps=25,' if speed != 1 else 'setpts=PTS-STARTPTS,fps=25,'
+        new = bool(text) and text != seen and not (text[2].get('end'))
+        punch, sh = (PUNCH_BIG, SHAKE * 2) if new else (PUNCH, 0)
+        shake = f'+{sh}*sin(on*2.7)*max(0\\,1-on/8)' if sh else ''
         vf = (f'{BASE},setsar=1,{slow}tpad=stop_mode=clone:stop_duration=1,{g},scale=2160:3840:flags=lanczos,'
-              f"zoompan=z='1+{zoom}*on/{frames}+{PUNCH}*pow(max(0\\,1-on/5)\\,2)'"
-              f":x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=25")
-        if i > 0:
-            sfx.append(['whoosh', t])
+              f"zoompan=z='1+{zoom}*on/{frames}+{punch}*pow(max(0\\,1-on/6)\\,2)'"
+              f":x='iw/2-iw/zoom/2{shake}':y='ih/2-ih/zoom/2{shake.replace('2.7', '3.4')}'"
+              f":d=1:s=1080x1920:fps=25")
+        if new and i > 0 and FLASH:
+            vf += f',fade=t=in:st=0:d={FLASH}:color=white'
+        if new:
+            sfx.append(['boom', t])
+        if i > 0 and (new or t - last_whoosh >= 0.9):     # เสียงวูบ: ไม่ถี่เกิน ~1 ครั้ง/วินาที
+            sfx.append(['whoosh', t]); last_whoosh = t
         fc, cur, k_in = f'[0:v]{vf}[b0]', '[b0]', 1
         if text:
             _, items, opt = text
             fresh = text != seen
             placed = layout(items, END_Y if opt.get('end') else TEXT_Y)
-            if fresh and opt.get('rays'):                  # เส้นแสงพุ่ง อยู่ใต้ป้าย เริ่มพร้อมป้ายสุดท้าย
+            if fresh and opt.get('rays', not opt.get('end')):                  # เส้นแสงพุ่ง อยู่ใต้ป้าย เริ่มพร้อมป้ายสุดท้าย
                 im, x, y = placed[-1]
                 stem = os.path.join(tmp, f'r{i:02d}')
                 ray_frames(x + im.width / 2, y + im.height / 2, stem)
@@ -197,6 +220,8 @@ def build(shots, final, tmp_name, rays_y=None):
             for j, (im, x, y) in enumerate(placed):
                 stem = os.path.join(tmp, f'a{i:02d}_{j}')
                 cw, ch = pop_frames(im, stem)
+                if opt.get('end') and j == 0:
+                    pulse_frames(im, stem, cw, ch, length)
                 ox, oy = x - (cw - im.width) // 2, y - (ch - im.height) // 2
                 if fresh:                                  # ป้ายใหม่ → เด้งขึ้นทีละใบ + เสียงป๊อป
                     delay = STAGGER * j
