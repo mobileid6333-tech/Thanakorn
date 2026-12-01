@@ -23,6 +23,7 @@ SHOTS = [
     ('f34b3b61', 0.2, 1.2, 0.04, 0.06, False, False),   # IMG_1244 ป้ายชาบูแม่หมี
 ]
 
+BRAND = 'ชาบูแม่หมี & ปิ้งย่างพ่อหมี อุบล'   # ชื่อร้านตอนจบคลิป (ผู้ใช้สั่ง)
 CX = 520
 ITEMS = [
     # 0–3 (ขึ้นครบตั้งแต่เฟรมแรก ใช้เป็นภาพปก)
@@ -35,9 +36,10 @@ ITEMS = [
     Item(tag('มื้อนี้', 64, WHITE, BROWN), 7.0, 12.0, CX, 430),
     Item(tag('ให้พ่อเลือก', 104, BROWN, CREAM), 7.1, 12.0, CX, 570),
     # 12–18 ปิดท้าย (วางด้านบน ไม่บังป้ายร้าน)
-    Item(tag('พ่อทานฟรี!', 120, YELLOW, GREEN, pad=(44, 24), rotate=2), 12.0, 18.0, CX, 245, 'stamp'),
-    Item(tag('ถึง 7 ธ.ค. 69  ที่แม่หมีอุบล', 60, BROWN, CREAM), 12.5, 18.0, CX, 385),
-    Item(tag('ชวนพ่อมากินข้าวด้วยกันนะ', 46, WHITE, BROWN, bold=False, pad=(26, 14)), 14.2, 18.0, CX, 480, 'slide'),
+    Item(tag('พ่อทานฟรี!', 108, YELLOW, GREEN, pad=(42, 22), rotate=2), 12.0, 18.0, CX, 235, 'stamp'),
+    Item(tag('ถึง 7 ธ.ค. 69', 60, BROWN, CREAM), 12.5, 18.0, CX, 365),
+    Item(tag(BRAND, 56, WHITE, GREEN), 12.9, 18.0, CX, 460, 'slide'),
+    Item(tag('ชวนพ่อมากินข้าวด้วยกันนะ', 46, WHITE, BROWN, bold=False, pad=(26, 14)), 15.8, 18.0, CX, 548, 'slide'),   # ขึ้นตอนภาพป้าย (ไม่บังป้ายหน้าร้าน)
 ]
 
 FX_LIST = [
@@ -47,9 +49,9 @@ FX_LIST = [
     FX(7.0, 'bump', 0.04), FX(7.1, 'flash', 0.25),                         # มื้อนี้ให้พ่อเลือก
     FX(8.7, 'bump', 0.02), FX(10.3, 'bump', 0.02),
     FX(12.0, 'bump', 0.08), FX(12.0, 'shake', 18), FX(12.0, 'flash', 0.7),
-    FX(12.0, 'burst', 1.0, CX, 245),                                       # พ่อทานฟรี!
+    FX(12.0, 'burst', 1.0, CX, 235),                                       # พ่อทานฟรี!
     FX(12.5, 'bump', 0.03),
-    FX(14.2, 'bump', 0.03),                                                # หน้าร้าน + ชวนพ่อ
+    FX(14.2, 'bump', 0.03), FX(15.8, 'bump', 0.02),                        # หน้าร้าน / ชวนพ่อ
 ]
 
 build(SHOTS, ITEMS, FX_LIST, os.path.join(HERE, 'clip6dec', 'MaeMee_FathersDay_6Dec_18s.mp4'), 'parts6dec')
