@@ -84,7 +84,7 @@ def simmer(d):
 for ev in events:
     kind, t = ev[0], ev[1]
     if kind == 'whoosh':
-        add(whoosh(), max(0, t - 0.25), 0.55, pan=-0.2)
+        add(whoosh(), max(0, t - 0.25), 0.35, pan=-0.2)
     elif kind == 'pop':
         add(pop(), t, 0.5)
     elif kind == 'tick':

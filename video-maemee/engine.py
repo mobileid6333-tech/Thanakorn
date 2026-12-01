@@ -1,12 +1,12 @@
 # ส่วนกลางสำหรับตัดคลิป "ชาบูแม่หมี ขอนแก่น • วันพ่อ" (render1.py–render4.py เรียกใช้ไฟล์นี้)
-# ดัดแปลงจาก video-matsu/engine.py
-# - ปรับแสงและสีของแต่ละช็อตอัตโนมัติ
-# - ช็อตไหนถ่ายมา 50 เฟรม/วินาที ทำภาพช้าได้ลื่น (ค่า speed ในรายการช็อต เช่น 0.5 = ช้าลงครึ่งหนึ่ง)
-# - ไม่มีเพลง มีแต่เสียงเอฟเฟค (sfx.py) / เอฟเฟคภาพ: ข้อความเด้ง ภาพกระแทกซูม แฟลชขาว กรอบท้ายเลื่อนขึ้น
-# - ข้อความทุกชิ้นมีกรอบสีน้ำตาล ตัวหนังสือเหลือง/ขาว เส้นคั่นสีเขียว (โทนตามบรีฟ) ฟอนต์ Kanit
+# สไตล์ตามคลิปตัวอย่างของผู้ใช้ (เวอร์ชันอุบล 5 ธ.ค.):
+# - ป้ายข้อความมุมมนซ้อนกัน: ป้ายเล็กสีครีม/น้ำตาล + ป้ายใหญ่สีเขียวเอียงนิด ๆ เด้งขึ้นทีละป้าย
+# - เส้นแสงสีเหลืองพุ่งรอบป้าย ตอนข้อความเด่น (เช่น "พ่อทานฟรี!")
+# - ตัดชนเร็ว ช็อตละ ~1 วิ เสียงวูบตอนตัดภาพ + เสียงป๊อปตอนป้ายเด้ง (sfx.py สร้างเสียงเอง) ไม่มีเพลง
+# - ไม่ปรับสี (ใช้สีจากกล้อง) / ภาพที่ถ่าย 50 เฟรม/วิ ทำภาพช้าได้ (ค่าความเร็วในรายการช็อต)
 import glob, json, math, os, shutil, subprocess
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SRC = '/root/.claude/uploads/8ab675d5-1159-5dda-80d2-4b716a32f81e'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,18 +14,31 @@ FONTS = os.path.join(HERE, '..', 'video-matsu', 'fonts')
 FONT_BIG = os.path.join(FONTS, 'Kanit-ExtraBold.ttf')
 FONT_SMALL = os.path.join(FONTS, 'Kanit-SemiBold.ttf')
 
-# ---------- โทนสีตามบรีฟ: น้ำตาล ขาว เขียว เหลือง ----------
-YELLOW, WHITE, GREEN = '#fcd543', '#ffffff', '#5fb36a'
-BROWN = (74, 46, 28)          # สีกรอบข้อความ
-BOX_ALPHA = 200               # ความทึบของกรอบ (0–255)
+# ---------- สีตามคลิปตัวอย่าง ----------
+GREEN = (46, 107, 60)
+BROWN = (90, 58, 34)
+CREAM = (247, 238, 220)
+YELLOW = (252, 213, 67)
+WHITE = (255, 255, 255)
 
-XF = 0                        # 0 = ตัดชนตรง ๆ ไม่มีภาพจาง ให้ดูเร็ว กระชับ (ใส่ 0.08 ถ้าอยากให้จาง)
-PUNCH, PUNCH_BIG = 0.05, 0.12  # ภาพกระแทกซูมตอนตัด (ช็อตทั่วไป / ตอนเปลี่ยนช่วงข้อความ)
-SIMMER = set()               # ช็อตที่จะใส่เสียงซุปเดือด (ผู้ใช้ไม่เอา → ว่าง)
-SFX_KINDS = {'pop', 'ding'}  # เสียงที่ใช้: เฉพาะเสียงของข้อความ (ป๊อปตอนข้อความเด้ง กริ๊งตอนกรอบท้าย)
-GRADE = False                 # ผู้ใช้ขอไม่ปรับสี → ใช้สีจากกล้องตามจริง (เปลี่ยนเป็น True ถ้าอยากให้ปรับ)
-LABEL_Y = 0.17                # ข้อความกลางคลิป: ตำแหน่งจากด้านบน (สัดส่วนของจอ)
-PANEL_Y = 1080                # ข้อความปิดท้าย: ตำแหน่งขอบบนของกรอบ (พิกเซล)
+# ชนิดป้าย: สีพื้น, สีตัวอักษร, ขนาดตัวอักษร, เอียงกี่องศา
+STYLES = {
+    'tag':    (BROWN, CREAM, 60, 0),     # ป้ายเล็กสีน้ำตาล
+    'tagc':   (CREAM, BROWN, 62, 0),     # ป้ายเล็กสีครีม
+    'main':   (GREEN, WHITE, 96, 3),     # ป้ายใหญ่สีเขียว ตัวขาว เอียงขึ้นนิด ๆ
+    'big':    (GREEN, YELLOW, 124, 3),   # ป้ายใหญ่สุด ตัวเหลือง (ข้อความเด่น)
+    'date':   (GREEN, YELLOW, 108, 0),    # ป้ายวันที่ตอนจบ
+    'name':   (CREAM, BROWN, 62, 0),     # ป้ายชื่อร้านตอนจบ
+    'cta':    (BROWN, CREAM, 44, 0),     # ป้ายชวนแชร์ตอนจบ
+}
+TEXT_Y = 360                  # ขอบบนของกลุ่มป้าย (พิกเซล จากด้านบน) ระหว่างคลิป
+END_Y = 190                   # ขอบบนของกลุ่มป้ายตอนจบ
+STAGGER = 0.3                 # ป้ายถัดไปเด้งตามหลังกี่วินาที
+
+XF = 0                        # ตัดชนตรง ๆ
+PUNCH = 0.03                  # ภาพกระแทกซูมเบา ๆ ตอนตัด
+SFX_KINDS = {'pop', 'whoosh'}  # เสียงที่ใช้: ป๊อปตอนป้ายเด้ง วูบตอนตัดภาพ
+GRADE = False                 # ไม่ปรับสี
 
 TARGET_LUMA = 0.33
 TARGET_RG, TARGET_BG = 1.33, 0.78
@@ -70,67 +83,74 @@ def grade(name, ss, length):
     return f, y
 
 
-# ---------- ข้อความ ----------
+# ---------- ป้ายข้อความ ----------
 def _font(path, size):
     return ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.RAQM)
 
 
-def label(path, text, size=84):
-    """ข้อความกลางคลิป ขึ้นบรรทัดใหม่ด้วย \\n  บรรทัดแรกสีเหลือง บรรทัดต่อไปสีขาว"""
-    lines = text.split('\n')
-    f = _font(FONT_BIG, size)
-    boxes = [f.getbbox(t) for t in lines]
-    w = max(b[2] - b[0] for b in boxes)
-    if w > 960:                                  # ยาวเกินจอ → ย่อตัวหนังสือลง
-        return label(path, text, int(size * 960 / w))
-    pad, gap, lh = 30, 14, size + 6
-    im = Image.new('RGBA', (w + 2 * pad, 2 * pad + len(lines) * lh + (len(lines) - 1) * gap), BROWN + (BOX_ALPHA,))
+def pill(text, style):
+    """ป้ายมุมมนมีเงา  คืนค่ารูป RGBA"""
+    bg, fg, size, tilt = STYLES[style]
+    f = _font(FONT_BIG if style in ('main', 'big', 'date') else FONT_SMALL, size)
+    x0, y0, x1, y1 = f.getbbox(text)
+    asc = f.getbbox('ก')                                   # ใช้ความสูงตัว ก เป็นหลัก ป้ายทุกใบสูงเท่ากัน
+    padx, pady = int(size * 0.5), int(size * 0.28)
+    w = (x1 - x0) + 2 * padx
+    h = (asc[3] - asc[1]) + 2 * pady + int(size * 0.18)
+    m = 24                                                 # ขอบเผื่อเงา
+    im = Image.new('RGBA', (w + 2 * m, h + 2 * m), (0, 0, 0, 0))
+    sh = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([m + 2, m + 6, m + w + 2, m + h + 6], radius=int(h * 0.28), fill=(0, 0, 0, 110))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(8)))
     d = ImageDraw.Draw(im)
-    for k, (t, b) in enumerate(zip(lines, boxes)):
-        top = pad + k * (lh + gap)
-        d.text(((im.width - (b[2] - b[0])) // 2 - b[0], top - f.getbbox('ก')[1]), t, font=f,
-               fill=YELLOW if k == 0 else WHITE)
-    d.rectangle([0, im.height - 8, im.width, im.height], fill=GREEN)   # แถบเขียวใต้กรอบ
-    im.save(path)
+    d.rounded_rectangle([m, m, m + w, m + h], radius=int(h * 0.28), fill=bg + (255,))
+    d.text((m + padx - x0, m + pady - asc[1] + int(size * 0.06)), text, font=f, fill=fg + (255,))
+    if tilt:
+        im = im.rotate(tilt, resample=Image.BICUBIC, expand=True)
     return im
 
 
-POP = [(0.45, 0.4), (0.8, 0.8), (1.1, 1), (1.14, 1), (1.05, 1), (0.98, 1), (1.0, 1)]   # (ขนาด, ความชัด) ทีละเฟรม
+POP = [(0.4, 0.3), (0.75, 0.8), (1.12, 1), (1.16, 1), (1.05, 1), (0.98, 1), (1.0, 1)]   # (ขนาด, ความชัด) ทีละเฟรม
 
 
 def pop_frames(im, stem):
-    """เอฟเฟคข้อความเด้งขึ้น: เล็ก → ใหญ่เกิน → เข้าที่ ภายใน 7 เฟรม (0.28 วิ)  คืนค่าขนาดผืนที่ใช้"""
-    cw, ch = int(im.width * 1.16) // 2 * 2, int(im.height * 1.16) // 2 * 2
-    for k, (sc, al) in enumerate(POP + [(1.0, 1)]):
+    """เอฟเฟคป้ายเด้งขึ้น: เล็ก → ใหญ่เกิน → เข้าที่ ภายใน 7 เฟรม (0.28 วิ)"""
+    cw, ch = int(im.width * 1.2) // 2 * 2, int(im.height * 1.2) // 2 * 2
+    for k, (sc, al) in enumerate(POP):
         c = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
         f = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.LANCZOS)
         if al < 1:
             f.putalpha(f.getchannel('A').point(lambda v: int(v * al)))
         c.alpha_composite(f, ((cw - f.width) // 2, (ch - f.height) // 2))
         c.save(f'{stem}_{k:02d}.png')
-    return cw, ch, im.height
+    return cw, ch
 
 
-def panel(path, lines):
-    """กรอบเต็มความกว้างจอ  lines = [(ข้อความ, ขนาด, สี, ตัวหนา?)] หรือ '---' = เส้นคั่นสีเขียว"""
-    rows, h = [], 44
-    for ln in lines:
-        if ln == '---':
-            rows.append(('---', h)); h += 36; continue
-        text, size, color, bold = ln
-        f = _font(FONT_BIG if bold else FONT_SMALL, size)
-        x0, y0, x1, y1 = f.getbbox(text)
-        rows.append(((text, f, color, x0, y0, x1 - x0), h)); h += (y1 - y0) + 26
-    h += 18
-    im = Image.new('RGBA', (1080, h), BROWN + (BOX_ALPHA,))
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 1080, 7], fill=GREEN); d.rectangle([0, h - 8, 1080, h], fill=GREEN)
-    for r, top in rows:
-        if r == '---':
-            d.rectangle([420, top + 8, 660, top + 13], fill=GREEN); continue
-        text, f, color, x0, y0, w = r
-        d.text(((1080 - w) // 2 - x0, top - y0), text, font=f, fill=color)
-    im.save(path)
+def ray_frames(cx, cy, stem, n=14):
+    """เส้นแสงสีเหลืองพุ่งออกจากกลางป้าย แล้วจางหาย (14 เฟรม)"""
+    rng = np.random.default_rng(3)
+    angles = np.linspace(0, 2 * np.pi, 16, endpoint=False) + rng.uniform(-0.12, 0.12, 16)
+    for k in range(n):
+        p = (k + 1) / n
+        im = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        alpha = int(255 * min(1, (1 - p) / 0.45))
+        for a in angles:
+            r0 = 230 + 260 * p ** 0.7
+            r1 = r0 + 130 * (1 - p * 0.5)
+            d.line([(cx + r0 * math.cos(a), cy + r0 * math.sin(a) * 0.8),
+                    (cx + r1 * math.cos(a), cy + r1 * math.sin(a) * 0.8)], fill=YELLOW + (alpha,), width=11)
+        im.save(f'{stem}_{k:02d}.png')
+
+
+def layout(items, top):
+    """เรียงป้ายจากบนลงล่าง กึ่งกลางจอ  คืนค่า [(รูป, x, y)]"""
+    out, y = [], top
+    for text, style in items:
+        im = pill(text, style)
+        out.append((im, (1080 - im.width) // 2, y))
+        y += im.height - 30
+    return out
 
 
 # ---------- ประกอบคลิป ----------
@@ -138,93 +158,79 @@ def run(args):
     subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y'] + args, check=True)
 
 
-def build(shots, final, sections, tmp_name):
-    """shots = [(ไฟล์, เริ่ม, ยาว, ซูม, ข้อความ, ความเร็ว)]  ข้อความ = None | ('label', '...') | ('panel', [...])
-    ความเร็ว 1 = ปกติ, 0.5 = ภาพช้าลงครึ่งหนึ่ง"""
+def build(shots, final, tmp_name, rays_y=None):
+    """shots = [(ไฟล์, เริ่ม, ยาว, ซูม, ข้อความ, ความเร็ว)]
+    ข้อความ = None | ('text', [(ข้อความ, ชนิดป้าย), ...], {'rays': True, 'end': True})
+    ช็อตติดกันที่ข้อความเดียวกัน ป้ายจะค้างไว้ ไม่เด้งซ้ำ  ความเร็ว 0.5 = ภาพช้าลงครึ่งหนึ่ง"""
     tmp = os.path.join(HERE, tmp_name)
     shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
     parts, cuts, t, seen = [], [], 0.0, None
-    sfx = [['boom', 0.0]]                  # รายการเสียงเอฟเฟค
+    sfx = []
     for i, shot in enumerate(shots):
         name, ss, dur, zoom, text = shot[:5]
         speed = shot[5] if len(shot) > 5 else 1.0
-        last = i == len(shots) - 1
-        length = dur if last else dur + XF
+        length = dur
         frames = round(length * 25)
         src_len = length * speed + 0.1
         inp = ['-ss', f'{ss}', '-t', f'{src_len}', '-i', src(name)]
-        g, y = grade(name, ss, src_len) if GRADE else ('format=yuv420p', 0.0)
+        g = grade(name, ss, src_len)[0] if GRADE else 'format=yuv420p'
         slow = f'setpts=(PTS-STARTPTS)/{speed},framerate=fps=25,' if speed != 1 else 'setpts=PTS-STARTPTS,fps=25,'
-        new_section = i == 0 or (text and text != shots[i - 1][4])
-        punch = PUNCH_BIG if new_section else PUNCH       # ภาพกระแทกซูม: เริ่มใหญ่แล้วหดเข้าที่ใน 5 เฟรม
         vf = (f'{BASE},setsar=1,{slow}tpad=stop_mode=clone:stop_duration=1,{g},scale=2160:3840:flags=lanczos,'
-              f"zoompan=z='1+{zoom}*on/{frames}+{punch}*pow(max(0\,1-on/5)\,2)'"
+              f"zoompan=z='1+{zoom}*on/{frames}+{PUNCH}*pow(max(0\\,1-on/5)\\,2)'"
               f":x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=25")
-        if new_section and i > 0:
-            vf += ',fade=t=in:st=0:d=0.16:color=white'      # แฟลชขาวตอนเปลี่ยนช่วง
+        if i > 0:
             sfx.append(['whoosh', t])
-        elif i > 0:
-            sfx.append(['tick', t])
-        if name in SIMMER:
-            sfx.append(['simmer', t, dur])
-        fc, post, cur = f'[0:v]{vf}[b0]', '', '[b0]'
+        fc, cur, k_in = f'[0:v]{vf}[b0]', '[b0]', 1
         if text:
-            kind, content = text
-            png = os.path.join(tmp, f't{i:02d}.png')
-            if kind == 'label':
-                im = label(png, content)
-                stem = os.path.join(tmp, f'a{i:02d}')
-                cw, ch, h0 = pop_frames(im, stem)
-                pos = f'(W-w)/2:H*{LABEL_Y}-{(ch - h0) // 2}'
-                if content != seen:                         # ข้อความใหม่ → เด้งขึ้น + เสียงป๊อป
+            _, items, opt = text
+            fresh = text != seen
+            placed = layout(items, END_Y if opt.get('end') else TEXT_Y)
+            if fresh and opt.get('rays'):                  # เส้นแสงพุ่ง อยู่ใต้ป้าย เริ่มพร้อมป้ายสุดท้าย
+                im, x, y = placed[-1]
+                stem = os.path.join(tmp, f'r{i:02d}')
+                ray_frames(x + im.width / 2, y + im.height / 2, stem)
+                delay = STAGGER * (len(placed) - 1)
+                inp += ['-framerate', '25', '-i', f'{stem}_%02d.png']
+                fc += (f';[{k_in}:v]format=rgba,tpad=start_duration={delay}:start_mode=add:color=black@0'
+                       f'[o{k_in}];{cur}[o{k_in}]overlay=0:0:eof_action=pass[b{k_in}]')
+                cur = f'[b{k_in}]'; k_in += 1
+            for j, (im, x, y) in enumerate(placed):
+                stem = os.path.join(tmp, f'a{i:02d}_{j}')
+                cw, ch = pop_frames(im, stem)
+                ox, oy = x - (cw - im.width) // 2, y - (ch - im.height) // 2
+                if fresh:                                  # ป้ายใหม่ → เด้งขึ้นทีละใบ + เสียงป๊อป
+                    delay = STAGGER * j
                     inp += ['-framerate', '25', '-i', f'{stem}_%02d.png']
-                    ov = f'[1:v]format=rgba,tpad=stop_mode=clone:stop_duration={length}[o]'
-                    sfx.append(['pop', t + 0.04])
-                else:
-                    inp += ['-loop', '1', '-t', f'{length}', '-i', f'{stem}_{len(POP):02d}.png']
-                    ov = '[1:v]format=rgba[o]'
-                seen = content
-                fc += f';{ov};[b0][o]overlay={pos}:shortest=1[b1]'
-            else:
-                panel(png, content)
-                # กรอบปิดท้ายเลื่อนขึ้นจากด้านล่าง + จางเข้า
-                pos = f"0:'{PANEL_Y}+260*pow(max(0\,1-(t-0.25)/0.35)\,3)'"
-                post = f',fade=t=out:st={dur - 0.4:.2f}:d=0.4'
-                inp += ['-loop', '1', '-t', f'{length}', '-i', png]
-                fc += (f';[1:v]format=rgba,fade=t=in:st=0.25:d=0.3:alpha=1[o];'
-                       f'[b0][o]overlay=x=0:y={pos.split(":", 1)[1]}:shortest=1:eval=frame[b1]')
-                sfx.append(['ding', t + 0.45])
-            cur = '[b1]'
+                    f_in = (f'format=rgba,tpad=start_duration={delay}:start_mode=add:color=black@0'
+                            f':stop_mode=clone:stop_duration={length}')
+                    sfx.append(['pop', t + delay + 0.04])
+                else:                                      # ป้ายเดิม → ค้างไว้
+                    inp += ['-loop', '1', '-t', f'{length}', '-i', f'{stem}_{len(POP) - 1:02d}.png']
+                    f_in = 'format=rgba'
+                fc += f';[{k_in}:v]{f_in}[o{k_in}];{cur}[o{k_in}]overlay={ox}:{oy}:shortest=1[b{k_in}]'
+                cur = f'[b{k_in}]'; k_in += 1
+            seen = text
         else:
             seen = None
-        fc += f';{cur}null{post}[out]'
+        fc += f';{cur}null[out]'
         p = os.path.join(tmp, f'p{i:02d}.mp4')
         run(inp + ['-filter_complex', fc, '-map', '[out]', '-an', '-frames:v', str(frames),
                    '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', p])
         parts.append(p); cuts.append(t); t += dur
         print(f'{i + 1:2d}/{len(shots)} {name:9} {cuts[-1]:5.1f}s  ช้า x{1 / speed:.2f}', flush=True)
 
-    total = t - (0.04 if XF else 0)
-    inputs, chain, prev = [], '', '[0:v]'
+    total = t
+    inputs = []
     for p in parts:
         inputs += ['-i', p]
-    if XF == 0:                      # ตัดชน: ต่อช็อตเรียงกันเฉย ๆ
-        chain = ''.join(f'[{k}:v]' for k in range(len(parts))) + f'concat=n={len(parts)}:v=1:a=0[vc]'
-        prev = '[vc]'
-    for k in range(1, len(parts) if XF else 1):
-        chain += f'{prev}[{k}:v]xfade=transition=fade:duration={XF}:offset={cuts[k]}[v{k}];'
-        prev = f'[v{k}]'
-    chain = chain.rstrip(';') or '[0:v]null'
-    if chain == '[0:v]null':
-        chain += '[v0]'; prev = '[v0]'
-    os.makedirs(os.path.dirname(final), exist_ok=True)
-    # ไม่มีเพลง (ผู้ใช้ขอ) มีแต่เสียงเอฟเฟค — ใส่เพลงเพิ่มเองในแอป TikTok ได้
+    chain = ''.join(f'[{k}:v]' for k in range(len(parts))) + f'concat=n={len(parts)}:v=1:a=0[vc]'
     sfx = [e for e in sfx if e[0] in SFX_KINDS]
     wav = os.path.join(tmp, 'sfx.wav')
     subprocess.run(['python3', os.path.join(HERE, 'sfx.py'), wav, f'{total}', json.dumps(sfx)], check=True)
     inputs += ['-i', wav]
     chain += f';[{len(parts)}:a]loudnorm=I=-16:TP=-1.5:LRA=11[a]'
-    run(inputs + ['-filter_complex', chain, '-map', prev, '-map', '[a]',
+    os.makedirs(os.path.dirname(final), exist_ok=True)
+    run(inputs + ['-filter_complex', chain, '-map', '[vc]', '-map', '[a]',
                   '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-pix_fmt', 'yuv420p', '-r', '25',
                   '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
                   '-movflags', '+faststart', '-t', f'{total}', final])
