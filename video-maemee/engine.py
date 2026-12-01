@@ -2,9 +2,9 @@
 # ดัดแปลงจาก video-matsu/engine.py
 # - ปรับแสงและสีของแต่ละช็อตอัตโนมัติ
 # - ช็อตไหนถ่ายมา 50 เฟรม/วินาที ทำภาพช้าได้ลื่น (ค่า speed ในรายการช็อต เช่น 0.5 = ช้าลงครึ่งหนึ่ง)
-# - คลิปไม่มีเสียง (ผู้ใช้ขอ)
+# - ไม่มีเพลง มีแต่เสียงเอฟเฟค (sfx.py) / เอฟเฟคภาพ: ข้อความเด้ง ภาพกระแทกซูม แฟลชขาว กรอบท้ายเลื่อนขึ้น
 # - ข้อความทุกชิ้นมีกรอบสีน้ำตาล ตัวหนังสือเหลือง/ขาว เส้นคั่นสีเขียว (โทนตามบรีฟ) ฟอนต์ Kanit
-import glob, math, os, shutil, subprocess
+import glob, json, math, os, shutil, subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -20,6 +20,8 @@ BROWN = (74, 46, 28)          # สีกรอบข้อความ
 BOX_ALPHA = 200               # ความทึบของกรอบ (0–255)
 
 XF = 0                        # 0 = ตัดชนตรง ๆ ไม่มีภาพจาง ให้ดูเร็ว กระชับ (ใส่ 0.08 ถ้าอยากให้จาง)
+PUNCH, PUNCH_BIG = 0.05, 0.12  # ภาพกระแทกซูมตอนตัด (ช็อตทั่วไป / ตอนเปลี่ยนช่วงข้อความ)
+SIMMER = {'145bac5d', '994da8fb', '8e6f2268'}   # ช็อตที่มีหม้อซุป → ใส่เสียงซุปเดือด
 GRADE = False                 # ผู้ใช้ขอไม่ปรับสี → ใช้สีจากกล้องตามจริง (เปลี่ยนเป็น True ถ้าอยากให้ปรับ)
 LABEL_Y = 0.17                # ข้อความกลางคลิป: ตำแหน่งจากด้านบน (สัดส่วนของจอ)
 PANEL_Y = 1080                # ข้อความปิดท้าย: ตำแหน่งขอบบนของกรอบ (พิกเซล)
@@ -89,6 +91,23 @@ def label(path, text, size=84):
                fill=YELLOW if k == 0 else WHITE)
     d.rectangle([0, im.height - 8, im.width, im.height], fill=GREEN)   # แถบเขียวใต้กรอบ
     im.save(path)
+    return im
+
+
+POP = [(0.45, 0.4), (0.8, 0.8), (1.1, 1), (1.14, 1), (1.05, 1), (0.98, 1), (1.0, 1)]   # (ขนาด, ความชัด) ทีละเฟรม
+
+
+def pop_frames(im, stem):
+    """เอฟเฟคข้อความเด้งขึ้น: เล็ก → ใหญ่เกิน → เข้าที่ ภายใน 7 เฟรม (0.28 วิ)  คืนค่าขนาดผืนที่ใช้"""
+    cw, ch = int(im.width * 1.16) // 2 * 2, int(im.height * 1.16) // 2 * 2
+    for k, (sc, al) in enumerate(POP + [(1.0, 1)]):
+        c = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
+        f = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.LANCZOS)
+        if al < 1:
+            f.putalpha(f.getchannel('A').point(lambda v: int(v * al)))
+        c.alpha_composite(f, ((cw - f.width) // 2, (ch - f.height) // 2))
+        c.save(f'{stem}_{k:02d}.png')
+    return cw, ch, im.height
 
 
 def panel(path, lines):
@@ -124,6 +143,7 @@ def build(shots, final, sections, tmp_name):
     tmp = os.path.join(HERE, tmp_name)
     shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
     parts, cuts, t, seen = [], [], 0.0, None
+    sfx = [['boom', 0.0]]                  # รายการเสียงเอฟเฟค
     for i, shot in enumerate(shots):
         name, ss, dur, zoom, text = shot[:5]
         speed = shot[5] if len(shot) > 5 else 1.0
@@ -134,23 +154,45 @@ def build(shots, final, sections, tmp_name):
         inp = ['-ss', f'{ss}', '-t', f'{src_len}', '-i', src(name)]
         g, y = grade(name, ss, src_len) if GRADE else ('format=yuv420p', 0.0)
         slow = f'setpts=(PTS-STARTPTS)/{speed},framerate=fps=25,' if speed != 1 else 'setpts=PTS-STARTPTS,fps=25,'
+        new_section = i == 0 or (text and text != shots[i - 1][4])
+        punch = PUNCH_BIG if new_section else PUNCH       # ภาพกระแทกซูม: เริ่มใหญ่แล้วหดเข้าที่ใน 5 เฟรม
         vf = (f'{BASE},setsar=1,{slow}tpad=stop_mode=clone:stop_duration=1,{g},scale=2160:3840:flags=lanczos,'
-              f"zoompan=z='1+{zoom}*on/{frames}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=25")
+              f"zoompan=z='1+{zoom}*on/{frames}+{punch}*pow(max(0\,1-on/5)\,2)'"
+              f":x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=25")
+        if new_section and i > 0:
+            vf += ',fade=t=in:st=0:d=0.16:color=white'      # แฟลชขาวตอนเปลี่ยนช่วง
+            sfx.append(['whoosh', t])
+        elif i > 0:
+            sfx.append(['tick', t])
+        if name in SIMMER:
+            sfx.append(['simmer', t, dur])
         fc, post, cur = f'[0:v]{vf}[b0]', '', '[b0]'
         if text:
             kind, content = text
             png = os.path.join(tmp, f't{i:02d}.png')
             if kind == 'label':
-                label(png, content)
-                pos, fade = f'(W-w)/2:H*{LABEL_Y}', (content != seen)
+                im = label(png, content)
+                stem = os.path.join(tmp, f'a{i:02d}')
+                cw, ch, h0 = pop_frames(im, stem)
+                pos = f'(W-w)/2:H*{LABEL_Y}-{(ch - h0) // 2}'
+                if content != seen:                         # ข้อความใหม่ → เด้งขึ้น + เสียงป๊อป
+                    inp += ['-framerate', '25', '-i', f'{stem}_%02d.png']
+                    ov = f'[1:v]format=rgba,tpad=stop_mode=clone:stop_duration={length}[o]'
+                    sfx.append(['pop', t + 0.04])
+                else:
+                    inp += ['-loop', '1', '-t', f'{length}', '-i', f'{stem}_{len(POP):02d}.png']
+                    ov = '[1:v]format=rgba[o]'
                 seen = content
+                fc += f';{ov};[b0][o]overlay={pos}:shortest=1[b1]'
             else:
                 panel(png, content)
-                pos, fade = f'0:{PANEL_Y}', True
+                # กรอบปิดท้ายเลื่อนขึ้นจากด้านล่าง + จางเข้า
+                pos = f"0:'{PANEL_Y}+260*pow(max(0\,1-(t-0.25)/0.35)\,3)'"
                 post = f',fade=t=out:st={dur - 0.4:.2f}:d=0.4'
-            inp += ['-loop', '1', '-t', f'{length}', '-i', png]
-            fin = f',fade=t=in:st={0.3 if kind == "panel" else 0}:d=0.25:alpha=1' if fade else ''
-            fc += f';[1:v]format=rgba{fin}[o];[b0][o]overlay={pos}:shortest=1[b1]'
+                inp += ['-loop', '1', '-t', f'{length}', '-i', png]
+                fc += (f';[1:v]format=rgba,fade=t=in:st=0.25:d=0.3:alpha=1[o];'
+                       f'[b0][o]overlay=x=0:y={pos.split(":", 1)[1]}:shortest=1:eval=frame[b1]')
+                sfx.append(['ding', t + 0.45])
             cur = '[b1]'
         else:
             seen = None
@@ -159,7 +201,7 @@ def build(shots, final, sections, tmp_name):
         run(inp + ['-filter_complex', fc, '-map', '[out]', '-an', '-frames:v', str(frames),
                    '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', p])
         parts.append(p); cuts.append(t); t += dur
-        print(f'{i + 1:2d}/{len(shots)} {name:9} {cuts[-1]:5.1f}s  ช้า x{1 / speed:.2f}  แสงเดิม {y:.2f}', flush=True)
+        print(f'{i + 1:2d}/{len(shots)} {name:9} {cuts[-1]:5.1f}s  ช้า x{1 / speed:.2f}', flush=True)
 
     total = t - (0.04 if XF else 0)
     inputs, chain, prev = [], '', '[0:v]'
@@ -175,9 +217,14 @@ def build(shots, final, sections, tmp_name):
     if chain == '[0:v]null':
         chain += '[v0]'; prev = '[v0]'
     os.makedirs(os.path.dirname(final), exist_ok=True)
-    # ไม่ใส่เสียง (ผู้ใช้ขอ) — ใส่เพลงเองในแอป TikTok ได้
-    run(inputs + ['-filter_complex', chain, '-map', prev, '-an',
+    # ไม่มีเพลง (ผู้ใช้ขอ) มีแต่เสียงเอฟเฟค — ใส่เพลงเพิ่มเองในแอป TikTok ได้
+    wav = os.path.join(tmp, 'sfx.wav')
+    subprocess.run(['python3', os.path.join(HERE, 'sfx.py'), wav, f'{total}', json.dumps(sfx)], check=True)
+    inputs += ['-i', wav]
+    chain += f';[{len(parts)}:a]loudnorm=I=-16:TP=-1.5:LRA=11[a]'
+    run(inputs + ['-filter_complex', chain, '-map', prev, '-map', '[a]',
                   '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-pix_fmt', 'yuv420p', '-r', '25',
+                  '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
                   '-movflags', '+faststart', '-t', f'{total}', final])
     shutil.rmtree(tmp)
     print('done', final)
