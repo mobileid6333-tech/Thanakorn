@@ -2,6 +2,7 @@
 # ดัดแปลงจาก video-matsu/engine.py
 # - ปรับแสงและสีของแต่ละช็อตอัตโนมัติ
 # - ช็อตไหนถ่ายมา 50 เฟรม/วินาที ทำภาพช้าได้ลื่น (ค่า speed ในรายการช็อต เช่น 0.5 = ช้าลงครึ่งหนึ่ง)
+# - คลิปไม่มีเสียง (ผู้ใช้ขอ)
 # - ข้อความทุกชิ้นมีกรอบสีน้ำตาล ตัวหนังสือเหลือง/ขาว เส้นคั่นสีเขียว (โทนตามบรีฟ) ฟอนต์ Kanit
 import glob, math, os, shutil, subprocess
 import numpy as np
@@ -12,7 +13,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, '..', 'video-matsu', 'fonts')
 FONT_BIG = os.path.join(FONTS, 'Kanit-ExtraBold.ttf')
 FONT_SMALL = os.path.join(FONTS, 'Kanit-SemiBold.ttf')
-MUSIC = os.path.join(HERE, '..', 'video-matsu', 'music.py')   # เพลงไม่มีกลอง แต่งเอง (ไม่มีลิขสิทธิ์ใคร)
 
 # ---------- โทนสีตามบรีฟ: น้ำตาล ขาว เขียว เหลือง ----------
 YELLOW, WHITE, GREEN = '#fcd543', '#ffffff', '#5fb36a'
@@ -161,20 +161,19 @@ def build(shots, final, sections, tmp_name):
         print(f'{i + 1:2d}/{len(shots)} {name:9} {cuts[-1]:5.1f}s  ช้า x{1 / speed:.2f}  แสงเดิม {y:.2f}', flush=True)
 
     total = t - 0.04
-    music = os.path.join(tmp, 'music.wav')
-    subprocess.run(['python3', MUSIC, music, f'{total}'] + [f'{c}' for c in cuts],
-                   check=True, env={**os.environ, 'SECTIONS': sections})
     inputs, chain, prev = [], '', '[0:v]'
     for p in parts:
         inputs += ['-i', p]
     for k in range(1, len(parts)):
         chain += f'{prev}[{k}:v]xfade=transition=fade:duration={XF}:offset={cuts[k]}[v{k}];'
         prev = f'[v{k}]'
-    inputs += ['-i', music]
-    chain += f'[{len(parts)}:a]loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.84:level=false[a]'
+    chain = chain.rstrip(';') or '[0:v]null'
+    if chain == '[0:v]null':
+        chain += '[v0]'; prev = '[v0]'
     os.makedirs(os.path.dirname(final), exist_ok=True)
-    run(inputs + ['-filter_complex', chain, '-map', prev, '-map', '[a]',
+    # ไม่ใส่เสียง (ผู้ใช้ขอ) — ใส่เพลงเองในแอป TikTok ได้
+    run(inputs + ['-filter_complex', chain, '-map', prev, '-an',
                   '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-pix_fmt', 'yuv420p', '-r', '25',
-                  '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-t', f'{total}', final])
+                  '-movflags', '+faststart', '-t', f'{total}', final])
     shutil.rmtree(tmp)
     print('done', final)
