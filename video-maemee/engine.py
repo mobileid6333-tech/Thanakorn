@@ -40,7 +40,9 @@ def probe_fps(path):
 
 
 def geometry(flip):
-    g = f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1'
+    # ไฟล์ MAH เก็บภาพแบบอัดแคบ (จุดภาพไม่เป็นสี่เหลี่ยมจัตุรัส) ต้องยืดกลับเป็นสัดส่วนจริงก่อน ไม่งั้นภาพโดนบีบ
+    g = (f"scale='trunc(iw*sar/2)*2':ih,setsar=1,"
+         f'scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1')
     return ('hflip,' if flip else '') + g
 
 
