@@ -6,6 +6,7 @@
 import glob, math, os, shutil, subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from sfx import make_sfx
 
 SRC = '/root/.claude/uploads/e3dea95b-c33a-52b1-a8ab-f496c9c3cdd8'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -229,12 +230,13 @@ def build(shots, items, fxs, final, tmp_name):
     base, total = render_base(shots, tmp)
     n = round(total * FPS)
     os.makedirs(os.path.dirname(final), exist_ok=True)
+    vid = os.path.join(tmp, 'video.mp4')
     dec = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-i', base, '-f', 'rawvideo',
                             '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     enc = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
                             '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-an', '-c:v', 'libx264',
                             '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
-                            final], stdin=subprocess.PIPE)
+                            vid], stdin=subprocess.PIPE)
     size = W * H * 3
     last = None
     for k in range(n):
@@ -260,5 +262,11 @@ def build(shots, items, fxs, final, tmp_name):
     dec.wait()
     if enc.wait():
         raise SystemExit('ffmpeg ผิดพลาด')
+    # เสียงเอฟเฟกต์ตามจังหวะข้อความ (ไม่มีเพลง ไม่มีเสียงจากกล้อง)
+    wav = os.path.join(tmp, 'sfx.wav')
+    make_sfx(items, fxs, total, wav)
+    run(['-i', vid, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', 'volume=5dB,alimiter=limit=0.93:level=false',
+         '-c:a', 'aac', '-b:a', '192k',
+         '-ar', '48000', '-ac', '2', '-movflags', '+faststart', '-t', f'{total}', final])
     shutil.rmtree(tmp)
     print('เสร็จ', final, f'{total:.1f} วินาที')
