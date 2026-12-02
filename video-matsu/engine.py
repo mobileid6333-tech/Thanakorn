@@ -15,6 +15,7 @@ XF = 0.08                     # ภาพจางระหว่างช็อ
 BOX_ALPHA = 140               # ความทึบของกรอบดำ (0–255)
 LABEL_Y = 0.20                # ข้อความกลางคลิป: ตำแหน่งจากด้านบน (สัดส่วนของจอ)
 PANEL_Y = 1150                # ข้อความปิดท้าย: ตำแหน่งขอบบนของกรอบ (พิกเซล)
+MUSIC = 'music.py'            # ไฟล์ทำเพลง (แคมเปญอื่นเปลี่ยนได้)
 
 # เป้าหมายแสงและสี ที่ทุกช็อตจะถูกปรับเข้าหา
 TARGET_LUMA = 0.33            # ความสว่างเฉลี่ย
@@ -160,7 +161,7 @@ def build(shots, final, sections, tmp_name):
 
     total = t - 0.04
     music = os.path.join(tmp, 'music.wav')
-    subprocess.run(['python3', os.path.join(HERE, 'music.py'), music, f'{total}'] + [f'{c}' for c in cuts],
+    subprocess.run(['python3', os.path.join(HERE, MUSIC), music, f'{total}'] + [f'{c}' for c in cuts],
                    check=True, env={**os.environ, 'SECTIONS': sections})
     inputs, chain, prev = [], '', '[0:v]'
     for p in parts:
