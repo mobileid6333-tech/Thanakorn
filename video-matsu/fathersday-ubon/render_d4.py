@@ -7,7 +7,7 @@ HOOK = ('box', [('วันพ่อ', 84, WHITE, True), ('กินอะไร
 FREE = ('box', [('ลูกพาพ่อมาทาน', 84, WHITE, True), ('พ่อทานฟรี', 128, GOLD, True)])
 SPECIAL = ('box', [('มื้อพิเศษ', 84, WHITE, True), ('สำหรับคนพิเศษ', 112, GOLD, True)])
 DATE = ('box', [('5–7 ธ.ค. 69', 116, GOLD, True), ('MATSU อุบล', 84, WHITE, True)])
-END = ('end', [('ลูกพาพ่อมาทาน พ่อทานฟรี', 72, WHITE, True),
+END = ('end', [
                ('5–7 ธ.ค. 69  |  MATSU อุบล', 62, GOLD, True),
                '---',
                ('Make It Meaningful', 58, WHITE, False),
