@@ -48,7 +48,7 @@ def prepare():
             os.symlink(srcf, dst)
 
 
-# ---------- ข้อความกลางคลิป: ตัวทองบนแถบดำ มีเส้นทองบาง ๆ บนล่าง ----------
+# ---------- ข้อความกลางคลิป: ตัวทอง ไม่มีกรอบ มีเงาดำจาง ๆ ให้อ่านออกทุกพื้นหลัง ----------
 def label(path, text, size=None):
     lines = text.split('\n')
     size = size or (108 if len(lines) == 1 else 92)      # บรรทัดเดียวตัวใหญ่กว่า
@@ -59,13 +59,19 @@ def label(path, text, size=None):
             break
         size -= 2
     lh = max(b[3] - b[1] for b in boxes) + 22
-    w = max(b[2] - b[0] for b in boxes) + 2 * 46
-    h = lh * len(lines) + 2 * 30 - 22
-    im = Image.new('RGBA', (w, h), (0, 0, 0, 165))
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, w, 3], fill=GOLD); d.rectangle([0, h - 4, w, h], fill=GOLD)
+    pad = 50
+    w = max(b[2] - b[0] for b in boxes) + 2 * pad
+    h = lh * len(lines) - 22 + 2 * pad
+    shadow = Image.new('L', (w, h), 0)
+    txt = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    ds, dt = ImageDraw.Draw(shadow), ImageDraw.Draw(txt)
     for k, (t, b) in enumerate(zip(lines, boxes)):
-        d.text(((w - (b[2] - b[0])) // 2 - b[0], 30 + k * lh - b[1]), t, font=f, fill=GOLD)
+        xy = ((w - (b[2] - b[0])) // 2 - b[0], pad + k * lh - b[1])
+        ds.text((xy[0], xy[1] + 4), t, font=f, fill=255, stroke_width=6, stroke_fill=255)
+        dt.text(xy, t, font=f, fill=GOLD)
+    a = np.asarray(shadow.filter(ImageFilter.GaussianBlur(10))).astype(float) * 0.85
+    im = Image.fromarray(np.dstack([np.zeros((h, w, 3)), a]).astype(np.uint8), 'RGBA')
+    im.alpha_composite(txt)
     im.save(path)
 
 
@@ -124,16 +130,12 @@ def image_base(name, length):
     return 'scale=1080:1920' if name in CARD else _base(name, length)
 
 def grade(name, ss, length):
-    if name in CARD:
-        return 'format=yuv420p', 0.0
-    return _grade(name, ss, length)
+    return 'format=yuv420p', 0.0          # ไม่ปรับสี ใช้สีจากฟุตเทจต้นฉบับ
 
 engine.src, engine.image_base, engine.grade, engine.label = src, image_base, grade, label
 engine.MUSIC = 'music_warm.py'
 engine.XF = 0.3                 # เปลี่ยนฉากแบบภาพจางนุ่ม ๆ เข้ากับอารมณ์อบอุ่น
 engine.LABEL_Y = 0.17
-engine.TARGET_LUMA = 0.34
-engine.PULL_LIGHT, engine.PULL_COLOR = 0.35, 0.25   # ฟุตเทจชุดนี้สีดีอยู่แล้ว ปรับแค่นิดเดียวให้สีอาหารเป็นธรรมชาติ
 
 
 def build(shots, filename):
