@@ -48,7 +48,7 @@ def prepare():
             os.symlink(srcf, dst)
 
 
-# ---------- ข้อความกลางคลิป: ตัวทอง ไม่มีกรอบ มีเงาดำจาง ๆ ให้อ่านออกทุกพื้นหลัง ----------
+# ---------- ข้อความกลางคลิป: ตัวทองล้วน ไม่มีกรอบ ไม่มีเงา ----------
 def label(path, text, size=None):
     lines = text.split('\n')
     size = size or (108 if len(lines) == 1 else 92)      # บรรทัดเดียวตัวใหญ่กว่า
@@ -62,16 +62,11 @@ def label(path, text, size=None):
     pad = 50
     w = max(b[2] - b[0] for b in boxes) + 2 * pad
     h = lh * len(lines) - 22 + 2 * pad
-    shadow = Image.new('L', (w, h), 0)
-    txt = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    ds, dt = ImageDraw.Draw(shadow), ImageDraw.Draw(txt)
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    dt = ImageDraw.Draw(im)
     for k, (t, b) in enumerate(zip(lines, boxes)):
         xy = ((w - (b[2] - b[0])) // 2 - b[0], pad + k * lh - b[1])
-        ds.text((xy[0], xy[1] + 4), t, font=f, fill=255, stroke_width=6, stroke_fill=255)
         dt.text(xy, t, font=f, fill=GOLD)
-    a = np.asarray(shadow.filter(ImageFilter.GaussianBlur(10))).astype(float) * 0.85
-    im = Image.fromarray(np.dstack([np.zeros((h, w, 3)), a]).astype(np.uint8), 'RGBA')
-    im.alpha_composite(txt)
     im.save(path)
 
 
