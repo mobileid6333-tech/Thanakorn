@@ -48,7 +48,7 @@ def prepare():
             os.symlink(srcf, dst)
 
 
-# ---------- ข้อความกลางคลิป: ตัวทองล้วน ไม่มีกรอบ ไม่มีเงา ----------
+# ---------- ข้อความกลางคลิป: บรรทัดแรกสีขาว บรรทัดถัดไปสีทอง ไม่มีกรอบ ไม่มีเงา ----------
 def label(path, text, size=None):
     lines = text.split('\n')
     size = size or (108 if len(lines) == 1 else 92)      # บรรทัดเดียวตัวใหญ่กว่า
@@ -66,7 +66,7 @@ def label(path, text, size=None):
     dt = ImageDraw.Draw(im)
     for k, (t, b) in enumerate(zip(lines, boxes)):
         xy = ((w - (b[2] - b[0])) // 2 - b[0], pad + k * lh - b[1])
-        dt.text(xy, t, font=f, fill=GOLD)
+        dt.text(xy, t, font=f, fill=WHITE if k == 0 else GOLD)
     im.save(path)
 
 
