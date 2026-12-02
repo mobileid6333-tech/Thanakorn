@@ -1,5 +1,5 @@
 # คลิปวันที่ 7 ธ.ค. 69: "วันนี้วันสุดท้าย พ่อทานฟรี" (Last Call) ยาว 15 วินาที
-# วิธีใช้: python3 render_d7.py   ผลลัพธ์: out/MATSU_Ubon_FathersDay_D7_9x16.mp4
+# วิธีใช้: python3 render_d7.py   ผลลัพธ์: out/07 ธ.ค. 69 - วันนี้วันสุดท้าย พ่อทานฟรี.mp4
 import os
 from fd_engine import build, GOLD, WHITE, GREY, HERE
 
@@ -26,4 +26,4 @@ SHOTS = [
     ('04_salmon_set', 0.0, 1.2, 0.03, DATE, 1),
     ('10_salmon_set_close', 0.0, 2.8, 0.02, END, 0.66),
 ]
-build(SHOTS, os.path.join(HERE, 'out', 'MATSU_Ubon_FathersDay_D7_9x16.mp4'), end_at=12.2)
+build(SHOTS, os.path.join(HERE, 'out', '07 ธ.ค. 69 - วันนี้วันสุดท้าย พ่อทานฟรี.mp4'), end_at=12.2)

@@ -1,5 +1,5 @@
 # คลิปวันที่ 5 ธ.ค. 69: "วันนี้ ให้เราได้ดูแลพ่อบ้าง" (Promotion / Emotion) ยาว 18 วินาที
-# วิธีใช้: python3 render_d5.py   ผลลัพธ์: out/MATSU_Ubon_FathersDay_D5_9x16.mp4
+# วิธีใช้: python3 render_d5.py   ผลลัพธ์: out/05 ธ.ค. 69 - วันนี้ ให้เราได้ดูแลพ่อบ้าง.mp4
 import os
 from fd_engine import build, GOLD, WHITE, GREY, HERE
 
@@ -28,4 +28,4 @@ SHOTS = [
     ('04_salmon_set', 0.5, 2.0, 0.035, DATE, 1),
     ('10_salmon_set_close', 0.0, 3.0, 0.02, END, 0.66),
 ]
-build(SHOTS, os.path.join(HERE, 'out', 'MATSU_Ubon_FathersDay_D5_9x16.mp4'), end_at=15.0)
+build(SHOTS, os.path.join(HERE, 'out', '05 ธ.ค. 69 - วันนี้ ให้เราได้ดูแลพ่อบ้าง.mp4'), end_at=15.0)

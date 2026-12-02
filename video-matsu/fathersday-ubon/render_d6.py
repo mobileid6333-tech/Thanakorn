@@ -1,5 +1,5 @@
 # คลิปวันที่ 6 ธ.ค. 69: "มื้อนี้ให้พ่อเลือกของอร่อย" (Food / Experience) ยาว 18 วินาที
-# วิธีใช้: python3 render_d6.py   ผลลัพธ์: out/MATSU_Ubon_FathersDay_D6_9x16.mp4
+# วิธีใช้: python3 render_d6.py   ผลลัพธ์: out/06 ธ.ค. 69 - มื้อนี้ให้พ่อเลือกของอร่อย.mp4
 import os
 from fd_engine import build, GOLD, WHITE, GREY, HERE
 
@@ -28,4 +28,4 @@ SHOTS = [
     ('01_chopsticks', 0.4, 2.0, 0.03, DATE, 1),
     ('10_salmon_set_close', 0.0, 3.0, 0.02, END, 0.66),
 ]
-build(SHOTS, os.path.join(HERE, 'out', 'MATSU_Ubon_FathersDay_D6_9x16.mp4'), end_at=15.0)
+build(SHOTS, os.path.join(HERE, 'out', '06 ธ.ค. 69 - มื้อนี้ให้พ่อเลือกของอร่อย.mp4'), end_at=15.0)

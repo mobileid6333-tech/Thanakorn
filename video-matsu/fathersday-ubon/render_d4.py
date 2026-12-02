@@ -1,5 +1,5 @@
 # คลิปวันที่ 4 ธ.ค. 69: "วันพ่อปีนี้ พาพ่อไปกินอะไรดีที่อุบล?" (Search / เปิดตัว) ยาว 20 วินาที
-# วิธีใช้: python3 render_d4.py   ผลลัพธ์: out/MATSU_Ubon_FathersDay_D4_9x16.mp4
+# วิธีใช้: python3 render_d4.py   ผลลัพธ์: out/04 ธ.ค. 69 - วันพ่อปีนี้ พาพ่อไปกินอะไรดีที่อุบล.mp4
 import os
 from fd_engine import build, GOLD, WHITE, GREY, HERE
 
@@ -29,4 +29,4 @@ SHOTS = [
     ('04_salmon_set', 0.0, 3.0, 0.035, DATE, 1),
     ('10_salmon_set_close', 0.0, 3.0, 0.02, END, 0.66),
 ]
-build(SHOTS, os.path.join(HERE, 'out', 'MATSU_Ubon_FathersDay_D4_9x16.mp4'), end_at=17.0)
+build(SHOTS, os.path.join(HERE, 'out', '04 ธ.ค. 69 - วันพ่อปีนี้ พาพ่อไปกินอะไรดีที่อุบล.mp4'), end_at=17.0)
