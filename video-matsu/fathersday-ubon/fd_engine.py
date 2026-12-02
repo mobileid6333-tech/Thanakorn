@@ -1,11 +1,12 @@
 # ส่วนกลางสำหรับคลิปวันพ่อ MATSU อุบล (render_d4.py ฯลฯ เรียกใช้ไฟล์นี้)
-# - ใช้ระบบปรับแสง/สีอัตโนมัติต่อช็อตจาก ../engine.py (ชุดเดียวกับคลิปขอนแก่น)
+# - ใช้ฟอนต์และระบบซูมจาก ../engine.py (ชุดเดียวกับคลิปขอนแก่น)
 # - ข้อความ Kanit สีขาว/ทอง (ไม่ใช้ขอบแดงเหลือง)
 # - ฉากปิดท้าย: ภาพอาหารมืด ๆ เบลอ + โลโก้ทอง + Make It Meaningful
 # - เพลง: ปิดไว้ตามที่ผู้ใช้สั่ง (MUSIC = False) — เปิดใช้ music_warm.py ได้ถ้าต้องการ
-# - ข้อความไม่มีกรอบ ใช้เงาดำนุ่ม ๆ ให้อ่านออก
+# - ข้อความไม่มีกรอบ ไม่มีเงา
+# - ไม่ปรับสีฟุตเทจ (GRADE = False) ยกเว้นฉากปิดท้ายที่ทำภาพมืดลงให้โลโก้เด่น
 import os, shutil, subprocess, sys
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -16,11 +17,12 @@ GOLD, WHITE, GREY = '#fcd543', '#ffffff', '#d9d9d9'
 XF = 0.08
 TEXT_Y = 300            # ขอบบนของกล่องข้อความ (พิกเซล) — อยู่ช่วงบน พ้นปุ่มของ TikTok
 MUSIC = False
+GRADE = False     # ปิดการปรับแสง/สีอัตโนมัติ ตามที่ผู้ใช้สั่ง
 LOGO = os.path.join(HERE, 'logo_matsu_gold.png')
 
 
 def text_box(path, lines):
-    """lines = [(ข้อความ, ขนาด, สี, ตัวหนา?)] — ไม่มีกรอบ ใช้เงาดำนุ่ม ๆ ด้านหลังให้อ่านออกบนทุกภาพ"""
+    """lines = [(ข้อความ, ขนาด, สี, ตัวหนา?)] — ตัวหนังสือล้วน ไม่มีกรอบ ไม่มีเงา จัดกึ่งกลาง"""
     rows, h, w = [], 50, 0
     for text, size, color, bold in lines:
         f = engine._font(engine.FONT_BIG if bold else engine.FONT_SMALL, size)
@@ -32,14 +34,7 @@ def text_box(path, lines):
     d = ImageDraw.Draw(txt)
     for text, f, color, x0, y0, tw, top in rows:
         d.text(((W - tw) // 2 - x0, top - y0), text, font=f, fill=color)
-    a = txt.getchannel('A')
-    shadow = Image.new('RGBA', (W, h), (0, 0, 0, 0))
-    soft = a.filter(ImageFilter.GaussianBlur(14)).point(lambda v: min(255, v * 2.2))   # เงากว้าง นุ่ม
-    tight = a.filter(ImageFilter.GaussianBlur(3)).point(lambda v: min(255, v * 2))     # เงาชิดตัวอักษร
-    shadow.putalpha(Image.eval(Image.merge('L', [soft]), lambda v: v * 150 // 255))
-    shadow.alpha_composite(Image.merge('RGBA', [Image.new('L', (W, h), 0)] * 3 + [tight.point(lambda v: v * 200 // 255)]))
-    shadow.alpha_composite(txt)
-    shadow.save(path)
+    txt.save(path)
 
 
 def end_card(path, lines):
@@ -75,7 +70,10 @@ def build(shots, final, end_at):
         frames = round(length * 25)
         src_len = length * speed
         inp = ['-ss', f'{ss}', '-t', f'{src_len + 0.1}', '-i', engine.src(name)]
-        g, y = engine.grade(name, ss, src_len)
+        if GRADE:
+            g, y = engine.grade(name, ss, src_len)
+        else:     # ใช้สีเดิมของฟุตเทจ ไม่ปรับแสง/สี
+            g, y = 'format=yuv420p', 0.0
         slow = f'setpts=PTS/{speed},' if speed != 1 else ''
         kind = text[0] if text else None
         if kind == 'end':     # ฉากปิดท้าย: ภาพอาหารมืดลง + เบลอ
