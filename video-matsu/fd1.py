@@ -6,8 +6,7 @@ HOOK = ('label', 'พรุ่งนี้พ่อทานฟรี!')
 OFFER = ('label', 'พ่อทานฟรี\nเมื่อมากับลูก')
 MEAL = ('label', 'มื้อพิเศษ\nสำหรับคนพิเศษ')
 DATE = ('label', '5–7 ธ.ค. 69 | MATSU ขอนแก่น')
-END = card('fd1', [('พ่อทานฟรี เมื่อมากับลูก', 74, WHITE, True),
-                   ('5–7 ธ.ค. 69  |  MATSU ขอนแก่น', 54, WHITE, False),
+END = card('fd1', [('5–7 ธ.ค. 69  |  MATSU ขอนแก่น', 54, WHITE, False),
                    ('Make It Meaningful', 70, GOLD, True)])
 # (ฟุตเทจ, เริ่มที่วินาที, ยาว, ซูม, ข้อความ)
 SHOTS = [
