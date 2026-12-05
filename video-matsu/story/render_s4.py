@@ -10,7 +10,7 @@ from fd_engine import build, GOLD, WHITE  # noqa: E402
 fd_engine.engine.SRC = os.path.join(HERE, 'footage')
 
 DIFF = ('box', [('ปลาแต่ละชิ้น', 84, WHITE, True), ('ต่างกัน', 120, GOLD, True)])
-KNOW = ('box', [('เชฟต้อง', 84, WHITE, True), ('เข้าใจมัน', 120, GOLD, True)])
+KNOW = ('box', [('เชฟต้อง', 84, WHITE, True), ('เข้าใจ', 120, GOLD, True)])
 YOU = ('box', [('ก่อนส่ง', 84, WHITE, True), ('ถึงคุณ', 120, GOLD, True)])
 END = ('end', [('Make It Meaningful', 76, WHITE, False)])
 
