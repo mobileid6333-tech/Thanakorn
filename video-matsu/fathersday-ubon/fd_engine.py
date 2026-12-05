@@ -1,4 +1,5 @@
-# ส่วนกลางสำหรับคลิปวันพ่อ MATSU อุบล (render_d4.py ฯลฯ เรียกใช้ไฟล์นี้)
+# ส่วนกลางสำหรับคลิปวันพ่อ MATSU อุบล (render_d4.py ฯลฯ) และคลิป VIBE (../vibe/render_v*.py) เรียกใช้ไฟล์นี้
+# - ฟุตเทจที่ไม่ใช่ 9:16 (เช่น 3:4) จะขยายให้เต็มจอแล้วตัดขอบ ไม่ยืดภาพ
 # - ใช้ฟอนต์และระบบซูมจาก ../engine.py (ชุดเดียวกับคลิปขอนแก่น)
 # - ข้อความ Kanit สีขาว/ทอง (ไม่ใช้ขอบแดงเหลือง)
 # - ฉากปิดท้าย: ภาพอาหารมืด ๆ เบลอ + โลโก้ทอง + Make It Meaningful
@@ -61,7 +62,7 @@ def end_card(path, lines):
 def build(shots, final, end_at):
     """shots = [(ไฟล์, เริ่ม, ยาว, ซูม, ข้อความ, ความเร็ว)]
     ข้อความ = None | ('box', [บรรทัด]) | ('end', [บรรทัด])  ความเร็ว 0.5 = ช้าลงครึ่งหนึ่ง"""
-    tmp = os.path.join(HERE, 'parts_' + os.path.splitext(os.path.basename(final))[0])
+    tmp = os.path.join(os.path.dirname(os.path.dirname(final)), 'parts_' + os.path.splitext(os.path.basename(final))[0])
     shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
     parts, cuts, t, seen = [], [], 0.0, None
     for i, (name, ss, dur, zoom, text, speed) in enumerate(shots):
@@ -78,7 +79,7 @@ def build(shots, final, end_at):
         kind = text[0] if text else None
         if kind == 'end':     # ฉากปิดท้าย: ภาพอาหารมืดลง + เบลอ
             g += ',gblur=sigma=16,colorchannelmixer=rr=0.36:gg=0.36:bb=0.36'
-        vf = (f'{slow}scale=1080:1920,setsar=1,{g},fps=25,tpad=stop_mode=clone:stop_duration=1,scale=2160:3840:flags=lanczos,'
+        vf = (f'{slow}scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,{g},fps=25,tpad=stop_mode=clone:stop_duration=1,scale=2160:3840:flags=lanczos,'
               f"zoompan=z='1+{zoom}*on/{frames}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=25")
         fc, post, cur = f'[0:v]{vf}[b0]', '', '[b0]'
         if text:
