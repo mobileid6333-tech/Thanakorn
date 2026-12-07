@@ -225,7 +225,8 @@ def camera(fxs, t):
     return zoom, dx, dy, flash
 
 
-def build(shots, items, fxs, final, tmp_name):
+def build(shots, items, fxs, final, tmp_name, sound=True):
+    """sound=False -> คลิปไม่มีเสียงเลย (ไม่มีแทร็กเสียง)"""
     tmp = os.path.join(HERE, tmp_name)
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
@@ -264,6 +265,11 @@ def build(shots, items, fxs, final, tmp_name):
     dec.wait()
     if enc.wait():
         raise SystemExit('ffmpeg ผิดพลาด')
+    if not sound:
+        run(['-i', vid, '-map', '0:v', '-c:v', 'copy', '-an', '-movflags', '+faststart', final])
+        shutil.rmtree(tmp)
+        print('เสร็จ (ไม่มีเสียง)', final, f'{total:.1f} วินาที')
+        return
     # เสียงเอฟเฟกต์ตามจังหวะข้อความ (ไม่มีเพลง ไม่มีเสียงจากกล้อง)
     wav = os.path.join(tmp, 'sfx.wav')
     make_sfx(items, fxs, total, wav)
