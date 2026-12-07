@@ -3,7 +3,7 @@
 # บทพากย์ในบรีฟ ใส่เป็นข้อความเล็กบนจอ (ป้ายน้ำตาล) ส่วน "ข้อความบนจอ" ในบรีฟเป็นข้อความใหญ่ (ป้ายครีม)
 # วิธีใช้: python3 ubon01_8dec.py
 import os
-from engine import build, plain, Item, FX, HERE, BROWN, CREAM, GREEN, YELLOW, WHITE
+from engine import build, plain, Item, FX, HERE, BROWN, CREAM, GREEN, YELLOW, WHITE, CI_GREEN
 
 BRAND = 'ชาบูแม่หมี & ปิ้งย่างพ่อหมี อุบล'
 CONTACT = 'ทักจองโต๊ะ • อุบล'
@@ -39,12 +39,12 @@ ITEMS = [
     Item(plain('เนื้อนุ่ม น้ำซุปหอม', 100, WHITE), 3.4, 7.0, CX, 580, 'fade'),
     # 7–12
     Item(plain('อร่อยกับน้ำจิ้มที่ชอบ', 64, CREAM), 7.0, 12.0, CX, 440, 'fade'),
-    Item(plain('อุ่นทั้งโต๊ะ', 116, YELLOW), 10.5, 12.0, CX, 590, 'fade'),
+    Item(plain('อุ่นทั้งโต๊ะ', 116, CI_GREEN, edge=WHITE), 10.5, 12.0, CX, 590, 'fade'),
     # 12–14.2
     Item(plain('เย็นนี้เจอกันที่แม่หมี', 96, WHITE), 12.0, 14.2, CX, 560, 'fade'),
     # 14.2–18 ฉากจบ (วางด้านบน ไม่บังป้ายร้าน)
     Item(plain(BRAND, 62, WHITE), 14.2, 18.0, CX, 220, 'fade'),
-    Item(plain(CONTACT, 76, YELLOW), 14.35, 18.0, CX, 340, 'fade'),
+    Item(plain(CONTACT, 76, CI_GREEN, edge=WHITE), 14.35, 18.0, CX, 340, 'fade'),
     Item(plain(PHONE, 92, WHITE), 14.5, 18.0, CX, 460, 'fade'),
 ]
 

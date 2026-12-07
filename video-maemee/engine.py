@@ -20,6 +20,7 @@ BROWN = (74, 46, 26)
 CREAM = (255, 247, 232)
 GREEN = (38, 92, 56)
 YELLOW = (252, 213, 67)
+CI_GREEN = (45, 87, 56)      # เขียวตาม CI #2d5738
 WHITE = (255, 255, 255)
 
 GRADE = False          # ผู้ใช้สั่ง "ไม่ต้องปรับสี" -> ใช้สีเดิมจากกล้อง (เปลี่ยนเป็น True ถ้าอยากให้ปรับอัตโนมัติ)
@@ -133,14 +134,14 @@ def tag(text, size, fg, bg, bold=True, pad=(34, 20), radius=26, rotate=0):
     return im
 
 
-def plain(text, size, fg, bold=True, stroke=None, shadow=True):
+def plain(text, size, fg, bold=True, stroke=None, shadow=True, edge=None):
     """ข้อความไม่มีกรอบ: ตัวหนังสือมีขอบสีน้ำตาลเข้ม + เงานุ่ม ๆ ให้อ่านออกบนภาพอาหาร"""
     f = _font(FONT_BIG if bold else FONT_MID, size)
     sw = stroke if stroke is not None else max(3, size // 16)
     x0, y0, x1, y1 = f.getbbox(text, stroke_width=sw)
     m = 30
     w, h = x1 - x0 + 2 * m, y1 - y0 + 2 * m
-    dark = (40, 22, 12)
+    dark = edge or (40, 22, 12)                 # สีขอบตัวหนังสือ (ค่าเริ่มต้นน้ำตาลเข้ม)
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     if shadow:
         sh = Image.new('RGBA', (w, h), (0, 0, 0, 0))
