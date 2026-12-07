@@ -133,6 +133,24 @@ def tag(text, size, fg, bg, bold=True, pad=(34, 20), radius=26, rotate=0):
     return im
 
 
+def plain(text, size, fg, bold=True, stroke=None, shadow=True):
+    """ข้อความไม่มีกรอบ: ตัวหนังสือมีขอบสีน้ำตาลเข้ม + เงานุ่ม ๆ ให้อ่านออกบนภาพอาหาร"""
+    f = _font(FONT_BIG if bold else FONT_MID, size)
+    sw = stroke if stroke is not None else max(3, size // 16)
+    x0, y0, x1, y1 = f.getbbox(text, stroke_width=sw)
+    m = 30
+    w, h = x1 - x0 + 2 * m, y1 - y0 + 2 * m
+    dark = (40, 22, 12)
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    if shadow:
+        sh = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).text((m - x0 + 3, m - y0 + 6), text, font=f, fill=(0, 0, 0, 170),
+                                stroke_width=sw + 2, stroke_fill=(0, 0, 0, 170))
+        im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(8)))
+    ImageDraw.Draw(im).text((m - x0, m - y0), text, font=f, fill=fg, stroke_width=sw, stroke_fill=dark)
+    return im
+
+
 def ease_back(u):
     c1 = 1.9
     c3 = c1 + 1
@@ -155,6 +173,8 @@ class Item:
         elif self.anim == 'stamp':                 # ประทับลงมาจากใหญ่ไปพอดี
             k = min(u / 0.22, 1)
             s, a = 1 + 0.5 * (1 - k) ** 3, min(u / 0.08, 1)
+        elif self.anim == 'fade':                  # ค่อย ๆ ปรากฏ อยู่นิ่ง ไม่เด้ง
+            s, a = 1.0, min(u / 0.25, 1)
         elif self.anim == 'slide':                 # เลื่อนขึ้นจากด้านล่างเล็กน้อย
             k = min(u / 0.3, 1)
             s, a = 1.0, k
@@ -225,8 +245,9 @@ def camera(fxs, t):
     return zoom, dx, dy, flash
 
 
-def build(shots, items, fxs, final, tmp_name, sound=True):
-    """sound=False -> คลิปไม่มีเสียงเลย (ไม่มีแทร็กเสียง)"""
+def build(shots, items, fxs, final, tmp_name, sound=True, text_still=False):
+    """sound=False -> คลิปไม่มีเสียงเลย (ไม่มีแทร็กเสียง)
+    text_still=True -> ภาพกระแทก/สั่นได้ แต่ข้อความอยู่นิ่ง (ไม่ขยับตามภาพ)"""
     tmp = os.path.join(HERE, tmp_name)
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
@@ -248,7 +269,8 @@ def build(shots, items, fxs, final, tmp_name, sound=True):
         if len(raw) == size:
             last = raw
         frame = Image.frombytes('RGB', (W, H), last).convert('RGBA')
-        frame.alpha_composite(overlay_frame(items, fxs, t))
+        if not text_still:
+            frame.alpha_composite(overlay_frame(items, fxs, t))
         zoom, dx, dy, flash = camera(fxs, t)
         if zoom > 1.0005 or abs(dx) > 0.5 or abs(dy) > 0.5:
             # ขยายภาพ+ตัวหนังสือพร้อมกัน แล้วตัดกลับเป็นขนาดจอ (เลื่อนตามภาพสั่น)
@@ -259,6 +281,8 @@ def build(shots, items, fxs, final, tmp_name, sound=True):
             frame = frame.resize((W, H), Image.BICUBIC, box=(x0, y0, x0 + bw, y0 + bh))
         if flash > 0.01:
             frame = Image.blend(frame, Image.new('RGBA', (W, H), (255, 250, 235, 255)), min(flash, 1) * 0.75)
+        if text_still:
+            frame.alpha_composite(overlay_frame(items, fxs, t))
         enc.stdin.write(frame.convert('RGB').tobytes())
     enc.stdin.close()
     dec.stdout.close()
