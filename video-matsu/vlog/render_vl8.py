@@ -10,13 +10,13 @@ from fd_engine import build, GOLD, WHITE  # noqa: E402
 
 fd_engine.engine.SRC = os.path.join(HERE, 'footage')
 
-SEAT = ('box', [('นั่งตรงหน้า', 84, WHITE, True), ('เชฟ', 128, GOLD, True)])
+SEAT = ('box', [('ที่นั่ง', 84, WHITE, True), ('ส่วนตัว', 128, GOLD, True)])
 HAND = ('box', [('รับ Hand Roll', 84, WHITE, True), ('จากมือเชฟ', 120, GOLD, True)])
 END = ('end', [('Make It Meaningful', 76, WHITE, False)])
 
 SHOTS = [
     # (ไฟล์, เริ่มที่วินาที, ยาว, ซูม, ข้อความ, ความเร็ว)   ไฟล์ 50 ภาพ/วิ ทำช้าลงได้ลื่น
-    # 0–3 ที่นั่งหน้าเคาน์เตอร์
+    # 0–3 ที่นั่งส่วนตัว (ผู้ใช้แก้ข้อความจาก "นั่งตรงหน้าเชฟ")
     ('09_booth_wide', 0.0, 3.0, 0.03, SEAT, 0.55),
     # 3–7 เชฟวางวัตถุดิบ
     ('01_tuna_on_rice', 0.0, 2.0, 0.025, None, 0.5),
