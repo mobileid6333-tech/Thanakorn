@@ -87,3 +87,4 @@
 - คลิป Storytelling ที่ 4 รอบที่ 2: ตัดคำว่า "มัน" ออก ข้อความช่วง 3–11 วิ เหลือ "เชฟต้อง / เข้าใจ"
 - คลิป Storytelling ที่ 5 "ซูชิหนึ่งคำ" รอบที่ 1 เสร็จ: video-matsu/story/render_s5.py ผลลัพธ์ out/5 - ซูชิหนึ่งคำ.mp4 ยาว 15 วิ ใช้ 12_roll_macro 16_slice_salmon 14_shape_nigiri 15_press_mat และ vb_tray_serve (คัดลอกจาก vibe) ปิดท้ายบน 17_arrange_fish Storytelling ครบ 3 คลิป (4/5/6) แล้ว รอติชม ขั้นต่อไป: VLOG คลิป 7–9
 - วางแผน VLOG คลิป 7–9 อนุมัติแล้ว (บันทึกใน PLAN.md) ผู้ใช้เลือกรอส่งฟุตเทจใหม่ 5 แบบก่อนเริ่มตัด เก็บงานไว้ที่ video-matsu/vlog/ ขั้นต่อไป: รับฟุตเทจแล้วตัดคลิป 7
+- คลิป VLOG ที่ 7 "มื้อแรกที่ MATSU" รอบที่ 1 เสร็จ (ใช้ฟุตเทจเดิมตามที่ผู้ใช้สั่ง): video-matsu/vlog/render_vl7.py ผลลัพธ์ out/7 - มื้อแรกที่ MATSU.mp4 ยาว 15 วิ ฟุตเทจคัดลอกจาก vibe/footage ไว้ใน vlog/footage/ (ไม่ขึ้น GitHub) ช่วงชิมคำแรกใช้ภาพคีบซูชิ (06_share_sushi) และคีบปลา (fd_chopsticks) รอติชม ขั้นต่อไป: คลิป 8
